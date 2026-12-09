@@ -1,0 +1,703 @@
+CSCI 377 — V4 Project Report (text-only review copy)
+
+Extracted from CSCI377_V4_Report_Review.docx. Personal email addresses omitted for the public repository. Figures, screenshots and original Word formatting are not included in this text copy. This is an AI-assisted review draft, not a claim of independently authored work. The student must review and revise according to course policy. The original Word document is the intended submission format.
+
+<PARSED TEXT FOR PAGE: 1 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+                          CSCI 377: Computer Algorithms
+                        John Jay College of Criminal Justice — CUNY
+
+
+
+
+                                   Project Report
+                                Final Documentation Template
+
+
+Project Title:                 Map Navigation and Route Planning Near
+                               Jamaica Van Wyck
+Team Members:                  Denise Feliz
+                               MD MUJAKKIR
+Project GitHub: https://github.com/denners04-boop/VanWyck-Real-Traffic
+MJ V4 repository: https://github.com/mjmujakkir/CSCI377-VanWyck-Route-Planner
+Date Submitted:                December 9, 2026
+
+
+                        Due Date: December 9, 2026 (final extension)
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 1
+<PARSED TEXT FOR PAGE: 2 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+Table of Contents
+Abstract................................................................................................................................. 3
+1. Introduction........................................................................................................................ 4
+2. System Architecture..........................................................................................................5
+3. Algorithm Design............................................................................................................... 6
+3.2 Pseudocode.....................................................................................................................7
+3.3 Flowchart / Process Diagram..........................................................................................9
+4. Time Complexity Analysis...............................................................................................10
+5. Experimental Setup and Results..................................................................................... 11
+5.2 Results Table.................................................................................................................12
+5.3 Route Correctness and Travel-Time Results................................................................13
+5.4 Interpretation: Theory vs. Practice.................................................................................16
+6. Design Decisions and Discussion................................................................................... 17
+7. Reflection and Lessons Learned.....................................................................................18
+8. Generative AI Usage Disclosure..................................................................................... 19
+9. GitHub Repository........................................................................................................... 20
+9.2 README Checklist........................................................................................................20
+Appendix A: Grading Rubric Summary................................................................................21
+
+
+
+
+John Jay College of Criminal Justice, CUNY                Page 2
+<PARSED TEXT FOR PAGE: 3 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+Abstract
+Many drivers experience slow traffic on the Van Wyck Expressway near Jamaica
+Avenue in Queens, New York. Our project compares Breadth First Search (BFS),
+Dijkstra and A* to find routes on a directed road network from OpenStreetMap with
+historical NYC DOT speeds. The V4 map reports 295,139 historical records and 263,476
+positive readings. The graph contains 18,566 nodes and 29,158 directed edges. The
+main data structures are adjacency lists stored in arrays, a FIFO queue and priority
+queues. In the morning test from Jamaica Avenue and Sutphin Boulevard to Jewel
+Avenue and Main Street, BFS found a 6.36-minute route while Dijkstra and A* both
+found a 5.50-minute route. The V4 C++ WebAssembly engine was tested in a browser at
+six graph sizes, from 100 to 17,690 vertices. All six weighted-route checks passed.
+Runtime generally increased with graph size, and A* was faster than Dijkstra in five of
+the six size tests. The results show that fewer road segments do not always mean
+shorter travel time. This system uses historical traffic estimates and is not a live
+navigation service.
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 3
+<PARSED TEXT FOR PAGE: 4 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+1. Introduction
+1.1 Problem Statement
+We created a map routing system as part of the Traffic Light System topic. When the
+Van Wyck Expressway is slow, drivers going through Jamaica, Queens have to decide
+whether to stay on the expressway or use local streets. Looking at distance alone may
+not give the best answer. Our application uses a road network and historical NYC DOT
+speed data to estimate travel times for different routes and traffic conditions.
+
+1.2 Project Objectives
+    •   Create a directed road network for the Jamaica Van Wyck area using
+        OpenStreetMap.
+    •   Clean and summarize the 295,139 NYC DOT speed records by road link and
+        time of day, and report the valid records.
+    •   Implement BFS, Dijkstra and A* in C++ and compare their routes, travel times
+        and running times.
+    •   Create an interface where the user can choose a starting point, destination and
+        traffic scenario.
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 4
+<PARSED TEXT FOR PAGE: 5 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+2. System Architecture
+2.1 Data Structures Used
+ Data Structure             Role in System                      Justification & Key
+                                                                Complexity
+
+ Adjacency list (CSR        Offsets and targets store           O(V+E) space; O(deg(u)) to
+ arrays)                    outgoing edges                      scan neighbors
+
+ Parent array               Stores previous node for path       O(1) read/write; O(L) to rebuild a
+                            reconstruction                      path
+
+ Distance array             Stores best known time; infinity    O(1) read/write
+                            marks unvisited nodes in BFS
+
+ FIFO queue                 Nodes waiting to be visited in      O(1) enqueue/dequeue
+                            BFS
+
+ Binary min-heap            Selects smallest priority for       O(log H) push/pop, H = heap
+                            Dijkstra and A*                     size
+
+ Node coordinates           Latitude and longitude for A*       O(1) access and distance
+                                                                estimate
+
+ Traffic weights /          Store historical speeds for three   O(1) indexed lookup in V4
+ arrays                     links and four time bands
+The V4 graph has 18,566 nodes, 29,158 directed edges and 2,411 searchable
+intersections. From the default start, 17,690 vertices are reachable. The embedded data
+also reports a largest strongly connected component of 16,973 vertices. The original
+traffic CSV is not available for recounting.
+
+2.2 Module / Component Description
+Module 1 — Map data: The V4 HTML contains the directed OpenStreetMap graph in
+arrays of nodes, edge offsets, targets, lengths and road speeds. The original map
+conversion source is not in the V4 repository.
+Module 2 — Traffic data: The embedded speed table contains historical averages for
+three links in four six-hour periods. The original raw CSV and standalone preprocessing
+source have not been recovered for V4.
+Module 3 — Routing and interface: The C++ WebAssembly engine runs BFS, Dijkstra
+and A*. The HTML and JavaScript interface allows the user to choose intersections,
+view routes and directions, and compare the results.
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 5
+<PARSED TEXT FOR PAGE: 6 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+3. Algorithm Design
+3.1 Algorithm Selection & Rationale
+Algorithm 1 — Breadth-First Search (BFS): BFS provides the path with the fewest road
+segments. It is our baseline because it does not use traffic weights to choose the route.
+It only needs a queue, so it has less overhead, but its path may take longer to drive.
+Algorithm 2 — Dijkstra: Dijkstra finds the path with the lowest total travel time. We chose
+it because all road weights are positive. A min-heap makes it efficient on a sparse graph,
+but it may explore many nodes.
+Algorithm 3 — A*: A* uses the travel time so far plus an estimate of the time left. V4
+supplies straight-line distances calculated with the haversine formula. An appropriate
+travel-time heuristic allows A* to find the same optimal cost as Dijkstra. We tested their
+agreement against an independent shortest-path calculation.
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 6
+<PARSED TEXT FOR PAGE: 7 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+3.2 Pseudocode
+
+   Algorithm: Dijkstra | Input: graph, start s, end t, travel times | Output: minimum travel time
+   and path
+   1. FOR every node v: SET best[v] = infinity and parent[v] = none
+   2. SET best[s] = 0
+   3. CREATE a min-priority queue PQ; ADD (0, s) to PQ
+   4. WHILE PQ is not empty:
+   5. REMOVE the pair (d, u) with the smallest d from PQ
+   6. IF d > best[u] THEN skip this pair (it is out of date) and continue
+   7. IF u = t THEN stop searching
+   8. FOR each road segment from u to v with travel time w:
+   9.    IF best[u] + w < best[v] THEN
+   10.     SET best[v] = best[u] + w and parent[v] = u
+   11.     ADD (best[v], v) to PQ
+   12. END IF
+   13. END FOR
+   14. END WHILE
+   15. IF best[t] is infinity THEN RETURN 'no route'
+   16. RETURN the reversed path obtained by following parent from t back to s, and best[t]
+
+
+   Algorithm: A* | Input: graph, start s, end t | Output: minimum travel time and path
+   1. DEFINE estimate(v) = straight-line distance from v to t, divided by vmax
+   2. FOR every node v: SET best[v] = infinity and parent[v] = none
+   3. SET best[s] = 0; CREATE a min-priority queue PQ; ADD (estimate(s), s) to PQ
+   4. WHILE PQ is not empty:
+   5. REMOVE the pair (f, u) with the smallest f from PQ
+   6. IF f > best[u] + estimate(u) THEN skip this pair (out of date) and continue
+   7. IF u = t THEN stop searching
+   8. FOR each road segment from u to v with travel time w:
+   9.     IF best[u] + w < best[v] THEN
+   10.        SET best[v] = best[u] + w and parent[v] = u
+   11.        ADD (best[v] + estimate(v), v) to PQ
+   12. END IF
+   13. END FOR
+   14. END WHILE
+   15. RETURN the path by following parent from t back to s and reversing it, and best[t] (or 'no
+   route' if t was not reached)
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 7
+<PARSED TEXT FOR PAGE: 8 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+   Algorithm: BFS | Input: graph, start s, end t | Output: fewest road segments
+   1. FOR every node v: SET visited[v] = false and parent[v] = none
+   2. CREATE an empty queue Q; ADD s to Q; SET visited[s] = true
+   3. WHILE Q is not empty:
+   4.    REMOVE the front node u from Q
+   5.    IF u = t THEN stop searching
+   6.    FOR each road segment from u to a node v in u's adjacency list:
+   7.     IF visited[v] is false THEN
+   8.       SET visited[v] = true and parent[v] = u
+   9.       ADD v to the back of Q
+   10.     END IF
+   11. END FOR
+   12. END WHILE
+   13. IF t was never reached THEN RETURN 'no route'
+   14. RETURN the path obtained by following parent from t back to s and reversing it
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 8
+<PARSED TEXT FOR PAGE: 9 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+3.3 Flowchart / Process Diagram
+
+
+
+
+This flowchart shows how OpenStreetMap and NYC DOT records are used to create the
+weighted road graph. After the user selects a start, end and traffic scenario, the three
+algorithms search the graph, and the weighted route times are compared.
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 9
+<PARSED TEXT FOR PAGE: 10 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+4. Time Complexity Analysis
+ Algorithm                    Best Case                Average Case         Worst Case
+
+ BFS                          Θ(V)                     Depends on           O(V+E)
+                                                       search; O(V+E)
+                                                       bound
+
+ Dijkstra                     Θ(V)                     Depends on           O((V+E) log V)
+                                                       search; worst-case
+                                                       bound applies
+
+ A*                           Θ(V)                     Depends on           O((V+E) log V)*
+                                                       heuristic and
+                                                       search; worst-case
+                                                       bound applies*
+BFS: Let V be the number of vertices and E the number of directed edges. Initializing
+arrays takes Θ(V). Each node is added to the queue at most once, and each outgoing
+edge is examined at most once. Therefore the worst case is O(V+E), with O(V) extra
+space. Even if the start equals the destination, the array initialization makes the best
+case Θ(V).
+Dijkstra: Initializing the arrays takes Θ(V). Each successful relaxation adds an entry to
+the heap, with at most E+1 entries inserted. Each push or pop takes O(log(E+1)). For
+this sparse road graph, E=O(V), so the worst-case running time is O((V+E) log V). The
+best case is Θ(V) because the arrays are still initialized. Extra space is O(V+E).
+A*: A* has the same relaxation loop as Dijkstra, plus a constant-time heuristic
+calculation. With a consistent heuristic, each node is expanded at most once, so the
+same worst-case bound applies (*). Its best case is Θ(V) including initialization. A good
+heuristic can reduce the number of nodes explored. Average running time depends on
+the routes and heuristic, so there is no single exact average-case formula without an
+input distribution. The bound assumes a consistent heuristic; the original C++ source is
+not available to verify every implementation detail.
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 10
+<PARSED TEXT FOR PAGE: 11 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+5. Experimental Setup and Results
+5.1 Timing Methodology
+Data sources: NYC DOT Traffic Speeds (https://data.cityofnewyork.us/d/i4gi-tjb9) and
+OpenStreetMap. The V4 interface reports 295,139 historical records and 263,476
+positive readings. The original raw CSV is unavailable; these counts are reported by the
+program, not a new independent recount.
+On December 9, MJ ran V4_Benchmark.html in Chrome on Windows. The browser
+reported four logical processors and approximately 8 GB device memory (exact CPU
+model and installed RAM not independently confirmed). The test used the same
+embedded C++ WebAssembly engine as the map. For each graph size, the first V nodes
+reached by BFS and all edges between them were selected; the last reached node was
+the goal. Morning traffic was used. Five warm-up calls were followed by three batches of
+50 searches per algorithm. Browser performance.now() measured each batch; the
+elapsed milliseconds were converted to microseconds and divided by 50. Graph setup
+and heuristic preparation were excluded. All six weighted-route checks passed against
+an independent label-correcting reference search. Small zero-valued measurements
+reflect timer resolution.
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 11
+<PARSED TEXT FOR PAGE: 12 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+5.2 Results Table
+ BFS (nodes)       Run 1 (µs)           Run 2 (µs)     Run 3 (µs)   Average (µs)
+
+ 100               2.00                 2.00           0.00         1.33
+
+ 500               4.00                 4.00           2.00         3.33
+
+ 1000              10.00                10.00          8.00         9.33
+
+ 5000              56.00                58.00          54.00        56.00
+
+ 10000             130.00               134.00         126.00       130.00
+
+ 17690             220.00               222.00         220.00       220.67
+
+ Dijkstra          Run 1 (µs)           Run 2 (µs)     Run 3 (µs)   Average (µs)
+ (nodes)
+
+ 100               4.00                 4.00           6.00         4.67
+
+ 500               6.00                 6.00           6.00         6.00
+
+ 1000              14.00                22.00          16.00        17.33
+
+ 5000              232.00               226.00         224.00       227.33
+
+ 10000             434.00               430.00         432.00       432.00
+
+ 17690             1018.00              1024.00        1030.00      1024.00
+
+ A* (nodes)        Run 1 (µs)           Run 2 (µs)     Run 3 (µs)   Average (µs)
+
+ 100               0.00                 2.00           0.00         0.67
+
+ 500               4.00                 0.00           4.00         2.67
+
+ 1000              4.00                 0.00           4.00         2.67
+
+ 5000              108.00               104.00         100.00       104.00
+
+ 10000             226.00               226.00         232.00       228.00
+
+ 17690             1066.00              1052.00        1012.00      1043.33
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 12
+<PARSED TEXT FOR PAGE: 13 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+5.3 Route Correctness and Travel-Time Results
+Default route: Jamaica Avenue & Sutphin Boulevard to Jewel Avenue & Main Street
+(point 7990). The following four rows are independent reference calculations on the
+embedded V4 graph; they are not four observed browser runs.
+
+ Scenario                       BFS (min)        Reference           Check         Source
+                                                 min
+
+ Overnight                      6.359203         5.374983            PASS          Reference
+
+ Morning                        6.359203         5.502114            PASS          Reference
+
+ Afternoon                      6.359203         5.502114            PASS          Reference
+
+ Evening                        6.359203         5.502114            PASS          Reference
+Actual morning browser demonstration (20 timed searches per algorithm):
+
+ Algorithm           Travel time         Road edges         Processed        Runtime (µs)
+                     (min)                                  nodes
+
+ BFS                 6.36                157                13,883           665
+
+ Dijkstra            5.50                175                11,890           1,125
+
+ A*                  5.50                175                5,681            410
+The weighted algorithms estimated 0.86 minutes less travel time than BFS (about
+13.5%). A second browser test from 101st Avenue & 104th Street to 101st Avenue &
+106th Street (point 702), afternoon traffic, found one common 527-foot route and a
+rounded travel time of 0.2 minutes for all three algorithms.
+
+ Graph size (V)                 Dijkstra (min)          A* (min)                Reference
+                                                                                check
+
+ 100                            0.369860                0.369860                PASS
+
+ 500                            0.991512                0.991512                PASS
+
+ 1000                           1.665910                1.665910                PASS
+
+ 5000                           3.241224                3.241224                PASS
+
+ 10000                          4.221074                4.221074                PASS
+
+ 17690                          9.227256                9.227256                PASS
+The six benchmark configurations above all passed comparison with an independent
+label-correcting shortest-path search. The tests verify modeled route costs, not actual
+driving times. The complete measurements are in results/V4_Runtime_Results.csv in
+MJ’s repository.
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 13
+<PARSED TEXT FOR PAGE: 14 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+Figure 1. Actual V4 morning route demonstration (MJ, December 9, 2026).
+
+
+
+
+Figure 2. Actual program performance table, morning route.
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 14
+<PARSED TEXT FOR PAGE: 15 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+Figure 3. Second route demonstration: 101st Avenue and 104th Street to 106th Street.
+
+
+
+
+Figure 4. Actual runtime benchmark results for all six graph sizes.
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 15
+<PARSED TEXT FOR PAGE: 16 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+5.4 Interpretation: Theory vs. Practice
+From 5,000 to 10,000 vertices, V+E increased from 13,399 to 26,829, almost double.
+BFS increased from 56 to 130 microseconds (2.32 times). Dijkstra increased from
+227.33 to 432 microseconds (1.90 times), and A* increased from 104 to 228
+microseconds (2.19 times). The general increase agrees with the complexity analysis,
+but the destination changes with input size, so the measurements do not prove a
+particular asymptotic growth rate.
+BFS was faster than both weighted algorithms at the larger sizes. A* was faster than
+Dijkstra at five sizes and processed fewer nodes. At 17,690 vertices, A* took 1,043.33
+microseconds and Dijkstra took 1,024 microseconds, even though A* processed 15,660
+nodes compared with Dijkstra’s 17,618. Heuristic and heap overhead, cache behavior
+and browser timer resolution may explain the differences. We did not measure cache
+effects directly.
+BFS is useful for finding the route with the fewest edges, but not necessarily the fastest
+route. In the actual morning demonstration, both weighted algorithms gave 5.50 minutes
+instead of 6.36 for BFS. A* took 410 microseconds compared with 1,125 for Dijkstra on
+that test. The results show that A* can be useful when its estimate reduces search work.
+However, it is not always faster. The original traffic CSV and standalone C++ source still
+need to be recovered for full reproducibility.
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 16
+<PARSED TEXT FOR PAGE: 17 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+6. Design Decisions and Discussion
+6.1 Challenges Encountered
+Constant change: Changing the code frequently was tiring. AI helped with some of the
+coding, but we still had errors, especially while combining different parts of the map.
+Using GitHub made it easier to organize the project.
+Planning: Coordinating work outside of class was difficult because both team members
+had classes and work. We improved communication and divided the tasks so we could
+continue working on the project.
+
+6.3 Limitations
+    •   The system uses historical data, not live traffic. It does not include turn
+        restrictions, traffic lights or special events.
+    •   The original raw traffic CSV and standalone V4 C++ source are not available for
+        independent review. Browser timing is limited by clock resolution and machine
+        performance.
+    •   The map covers only part of Queens. Local road speeds are sometimes
+        estimated, DOT-to-OSM matching is approximate, and the full directed graph is
+        not necessarily connected in both directions.
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 17
+<PARSED TEXT FOR PAGE: 18 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+7. Reflection and Lessons Learned
+7.1 What Worked Well
+The map itself was one of the parts that worked well. Using OpenStreetMap made the
+project look like a real road network and helped us understand how navigation apps use
+graph algorithms. We were able to compare Dijkstra and A* and see how traffic can
+change the route.
+
+7.2 What You Would Do Differently
+The way we tested at first could have been better. We moved from OnlineGDB to GitHub
+because OnlineGDB was not sufficient for all the map data and files we needed. If we
+did this project again, we would organize the testing environment and divide the work
+earlier.
+
+7.3 Individual Team Member Reflections
+Team Member 1 — Denise Feliz:
+Denise's individual reflection is not included in this copy; MJ reports that she is submitting separately.
+Team Member 2 — MD MUJAKKIR:
+My main contribution was working on the map visualization, traffic dataset and the route
+planning interface. After our professor gave us feedback, I worked on improving the map
+with more intersections and options for the start and destination. I learned how BFS,
+Dijkstra and A* work differently and why traffic affects the route. This project helped me
+understand how algorithms can solve real problems, which is important for my computer
+science career.
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 18
+<PARSED TEXT FOR PAGE: 19 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+8. Generative AI Usage Disclosure
+Did your team use Generative AI tools? Yes.
+Tool used: Claude AI
+Purpose: Help with coding and the routing map. The repository identifies the
+implementation as AI-assisted.
+Verification: The saved team C++ results were reviewed earlier; they are not used as V4
+runtime measurements. The team must confirm how Claude output was reviewed and
+modified.
+Tool used: ChatGPT
+Purpose: Help with map visualization, dataset preparation, algorithm explanations,
+testing, report corrections and a draft of MJ’s reflection.
+Verification: MJ ran the V4 program and benchmark in Chrome and provided
+screenshots. ChatGPT prepared the benchmark harness, checked the embedded graph
+independently and transcribed measured results. Both team members must review,
+understand and revise any AI-assisted text or code as required by the course policy.
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 19
+<PARSED TEXT FOR PAGE: 20 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+9. GitHub Repository
+9.1 Repository Link
+Team repository: https://github.com/denners04-boop/VanWyck-Real-Traffic
+MJ V4 repository: https://github.com/mjmujakkir/CSCI377-VanWyck-Route-Planner
+MJ’s V4 repository is public and contains the recovered HTML, benchmark, independent
+verification script, README and measured results. This text-only report copy is in docs/ and linked in the README. The original Word document, including figures, still needs to be uploaded.
+
+9.2 README Checklist
+    •   Project title and one-paragraph description of what the system does — included
+        in V4 README
+    •   Names of all team members — included in V4 README
+    •   Programming language and any libraries/dependencies required — included in
+        V4 README
+    •   Instructions: how to run the browser program (step-by-step; standalone
+        compilation source missing) — included in V4 README
+    •   Sample input and expected output (or link to sample files) — included in V4
+        README
+    •   Brief description of the algorithms implemented — included in V4 README
+    •   Link to this report — text copy available; Word document pending
+
+
+
+
+John Jay College of Criminal Justice, CUNY   Page 20
+<PARSED TEXT FOR PAGE: 21 / 21>
+CSCI 377: Computer Algorithms Project Report
+
+
+
+
+Appendix A: Grading Rubric Summary
+ Component         Criterion                       Details
+
+ Presentation      Slides (1 pt)                   Clarity, timely, well designed, organized, easy to
+ (5%)                                              follow
+
+                   Communication (2 pts)           Presenter spoke clearly and effectively
+
+                   Knowledge (1 pt)                Good understanding of the topic demonstrated
+
+                   Q&A (1 pt)                      Presenter responded effectively to audience
+                                                   questions
+
+ Progress          Submit draft by due date
+ Meetings(5
+ %)                Meeting 1(2pts)
+
+                   Meeting 2(2pts)
+
+ Report            Structure (2 pts)               Abstract, Introduction, Algorithm Architecture,
+ (10%)                                             Data Structure, Pseudocode, Experiments
+
+                   Writing (1 pt)                  Well written, no grammar mistakes
+
+                   Algorithm Analysis (2 pts)      Computing running time correctly
+
+                   Experiments (3 pts)             Output answers the problematic questions; theory
+                                                   vs. practice interpretation
+
+                   Complete parts (2 pts)          Design, analysis, implementation, and testing all
+                                                   present
+
+ Code (5%)         Correctness (2 pts)             Program specifications and correctness
+
+                   Documentation (1 pts)           Well documented; comments for each function
+                                                   and code section
+
+                   Efficiency (2 pts)              No errors = 3, some errors = partial, non-
+                                                   functional = 0
+
+
+
+
+John Jay College of Criminal Justice, CUNY    Page 21
