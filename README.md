@@ -46,4 +46,4 @@ Run [V4_Benchmark.html](docs/V4_Benchmark.html) in Chrome and click Run benchmar
 Historical modeled travel times are not actual driving times. Turn restrictions and grade separation are not fully verified.
 
 ## Report and AI disclosure
-[V4 project report — text-only review copy](docs/CSCI377_V4_Report_Review.txt). This extracted copy omits personal emails and embedded figures. The full reviewed Word document (including screenshots) still needs to be uploaded under `docs/`. ChatGPT assisted with development, documentation, recovery of the HTML, and independent reference calculations. The team must accurately disclose this assistance and its own verification/modifications in the report.
+[MJ's V4 project report (Word, including screenshots)](docs/MJ%20CSCI377_V4_Report_Review.docx). [Text-only review copy](docs/CSCI377_V4_Report_Review.txt) omits personal emails and embedded figures. ChatGPT assisted with development, documentation, recovery of the HTML, and independent reference calculations. The team must accurately disclose this assistance and its own verification/modifications in the report.
