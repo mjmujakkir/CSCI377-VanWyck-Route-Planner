@@ -32,6 +32,9 @@ Departure period: 06:00–11:59 (Morning). Motorway avoidance off.
 
 Observed in MJ's browser demo, December 9, 2026; the interface averages 20 searches, excluding graph preparation and rendering. Timing depends on machine and browser. A second observed test from 101st Avenue & 104th Street to 101st Avenue & 106th Street (point 702), afternoon, gave the same 527-foot route and 0.2-minute rounded estimate for all three algorithms.
 
+## Runtime experiment
+Run [V4_Benchmark.html](docs/V4_Benchmark.html) in Chrome and click Run benchmark. The actual December 9 browser run tested 100, 500, 1,000, 5,000, 10,000 and 17,690 reachable vertices using five warm-ups and three batches of 50 searches per algorithm. All six weighted-route checks passed. [Recorded measurements (transcribed from MJ's screenshots)](results/V4_Runtime_Results.csv). Zero-valued trials at small sizes reflect the browser timer resolution, not zero computational work.
+
 ## Data and verification
 - Embedded graph: 18,566 nodes, 29,158 directed edges, 2,411 searchable intersections.
 - The interface reports 295,139 historical traffic records and 263,476 positive readings; the original raw CSV is not present for independent recounting.
