@@ -1,0 +1,5 @@
+time_band,bfs_edges,bfs_estimated_minutes,reference_shortest_minutes,check
+00:00-05:59,157,6.359203,5.374983,PASS
+06:00-11:59,157,6.359203,5.502114,PASS
+12:00-17:59,157,6.359203,5.502114,PASS
+18:00-23:59,157,6.359203,5.502114,PASS
