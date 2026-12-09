@@ -8,7 +8,7 @@ const html = fs.readFileSync(path.join(__dirname,'../docs/Map_Preview_V4.html'),
 const start = html.indexOf('<script>const D=') + '<script>const D='.length;
 const wasmStart = html.indexOf('const WASM=',start);
 const D = JSON.parse(html.slice(start,wasmStart).trim().replace(/;$/,''));
-const wasm = JSON.parse(html.slice(wasmStart+'const WASM='.length,html.indexOf(';',wasmStart)));
+const wasm = html.slice(wasmStart+'const WASM='.length,html.indexOf(';',wasmStart)).trim().slice(1,-1);
 const names = new Map(D.locations);
 function hav(a,b) {
   const rad=Math.PI/180,p=a[1]*rad,q=b[1]*rad,dl=(b[0]-a[0])*rad;
